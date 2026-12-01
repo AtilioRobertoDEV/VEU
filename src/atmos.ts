@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { SUN_YAW } from './height';
 import { clamp, lerp, smoothstep, wrap01 } from './math';
 
-export const DAY_LENGTH = 180;
+export const DAY_LENGTH = 480;
 
 export const wind = {
   uTime: { value: 0 },
   uGust: { value: 1 },
+  uWindDir: { value: new THREE.Vector2(0.86, 0.42).normalize() },
 };
 
 export const grade = {
@@ -18,21 +19,21 @@ export const grade = {
 };
 
 const palette = {
-  zenithDay: new THREE.Color('#6eb6e6'),
-  zenithGold: new THREE.Color('#3d5f96'),
+  zenithDay: new THREE.Color('#8ebede'),
+  zenithGold: new THREE.Color('#6e86b4'),
   zenithNight: new THREE.Color('#070914'),
-  horizonDay: new THREE.Color('#d5ecff'),
-  horizonGold: new THREE.Color('#ff8a42'),
+  horizonDay: new THREE.Color('#f3c7a4'),
+  horizonGold: new THREE.Color('#ff9440'),
   horizonNight: new THREE.Color('#1a2744'),
   nadir: new THREE.Color('#1a120c'),
   sunWhite: new THREE.Color('#fff4dd'),
   sunGold: new THREE.Color('#ffb15e'),
   moon: new THREE.Color('#c9d6ff'),
-  hemiDay: new THREE.Color('#c5dff6'),
-  hemiGold: new THREE.Color('#f0b48c'),
+  hemiDay: new THREE.Color('#f0d2b4'),
+  hemiGold: new THREE.Color('#f0a878'),
   hemiNight: new THREE.Color('#243456'),
-  groundDay: new THREE.Color('#6d7644'),
-  groundGold: new THREE.Color('#6e4632'),
+  groundDay: new THREE.Color('#8a5a32'),
+  groundGold: new THREE.Color('#7a3e28'),
   groundNight: new THREE.Color('#12100e'),
 };
 
@@ -74,7 +75,7 @@ export function advanceTime(dt: number): void {
   sky.moonDir.set(Math.sin(SUN_YAW) * moonHoriz, moonUp, Math.cos(SUN_YAW) * moonHoriz).normalize();
 
   const day = smoothstep(-0.02, 0.28, elev);
-  const golden = smoothstep(0.0, 0.1, elev) * (1 - smoothstep(0.22, 0.5, elev));
+  const golden = smoothstep(-0.02, 0.16, elev) * (1 - smoothstep(0.42, 0.78, elev));
   const night = 1 - smoothstep(-0.08, 0.22, elev);
   clock.night = night;
   clock.golden = golden;
@@ -88,12 +89,12 @@ export function advanceTime(dt: number): void {
 
   clock.fogColor.copy(sky.horizon);
   clock.fogDensity = lerp(0.02, lerp(0.015, 0.011, day), 1 - night * 0.45);
-  if (golden > 0.2) clock.fogDensity = lerp(clock.fogDensity, 0.016, golden);
+  if (golden > 0.2) clock.fogDensity = lerp(clock.fogDensity, 0.011, golden);
 
   grade.sat.value = lerp(lerp(1.04, 1.08, golden), 0.86, night);
   grade.contrast.value = lerp(lerp(1.05, 1.1, golden), 1.16, night);
-  const tintDay = [1.0, 1.0, 0.98];
-  const tintGold = [1.04, 0.98, 0.9];
+  const tintDay = [1.05, 0.97, 0.88];
+  const tintGold = [1.08, 0.94, 0.78];
   const tintNight = [0.74, 0.86, 1.16];
   grade.tint.value.set(
     lerp(lerp(tintDay[0], tintGold[0], golden), tintNight[0], night),
@@ -110,7 +111,7 @@ export function advanceTime(dt: number): void {
   );
   grade.floor.value = lerp(0.22, 0.14, night);
 
-  const gust = 0.72 + 0.28 * Math.sin(clock.time * 0.31) + 0.12 * Math.sin(clock.time * 0.87);
+  const gust = 0.62 + 0.28 * Math.sin(clock.time * 0.21) + 0.1 * Math.sin(clock.time * 0.53);
   wind.uTime.value = clock.time;
   wind.uGust.value = gust;
 }

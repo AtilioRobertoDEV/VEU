@@ -8,6 +8,7 @@ export type PlayerInput = {
   strafe: number;
   jump: boolean;
   sprint: boolean;
+  sitting: boolean;
 };
 
 export type Player = {
@@ -47,6 +48,16 @@ export function createPlayer(scene: THREE.Scene, x: number, z: number, yaw: numb
   const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.78, 7, 1, true), cloakMat);
   cloak.position.y = 1.08;
   bob.add(cloak);
+  const scarfMat = new THREE.MeshLambertMaterial({ color: new THREE.Color('#9a3424'), side: THREE.DoubleSide });
+  const scarf: THREE.Mesh[] = [];
+  let scarfParent: THREE.Object3D = bob;
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.02), scarfMat);
+    seg.position.set(i === 0 ? 0.02 : 0, i === 0 ? 1.38 : -0.16, 0.1);
+    scarfParent.add(seg);
+    scarf.push(seg);
+    scarfParent = seg;
+  }
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 7), skin);
   head.position.y = 1.52;
@@ -112,6 +123,7 @@ export function createPlayer(scene: THREE.Scene, x: number, z: number, yaw: numb
 
   let face = yaw;
   let phase = 0;
+  let swayT = 0;
   let vy = 0;
   let grounded = true;
   let coyote = 0;
@@ -128,7 +140,7 @@ export function createPlayer(scene: THREE.Scene, x: number, z: number, yaw: numb
     lantern: light,
     group,
     update(dt, input, cameraYaw) {
-      const speed = input.sprint ? 8.4 : 4.5;
+      const speed = input.sitting ? 0 : input.sprint ? 7.2 : 3.6;
       const fx = Math.sin(cameraYaw);
       const fz = Math.cos(cameraYaw);
       const rx = fz;
@@ -198,18 +210,33 @@ export function createPlayer(scene: THREE.Scene, x: number, z: number, yaw: numb
       group.position.copy(position);
       group.rotation.y = face;
 
-      const swing = Math.sin(phase) * clamp(moving / 3.2, 0, 1);
+      swayT += dt;
+      const swing = Math.sin(phase) * clamp(moving / 2.6, 0, 1);
       const air = grounded ? 0 : 1;
-      legL.rotation.x = THREE.MathUtils.lerp(swing * 0.75, -0.45, air);
-      legR.rotation.x = THREE.MathUtils.lerp(-swing * 0.75, 0.3, air);
-      armL.rotation.x = THREE.MathUtils.lerp(-swing * 0.55, -0.7, air);
-      armR.rotation.x = THREE.MathUtils.lerp(swing * 0.45, -0.35, air * 0.4);
-      bob.position.y = grounded ? Math.abs(Math.sin(phase)) * 0.05 * clamp(moving / 3, 0, 1) : 0;
-      bob.rotation.x = clamp(moving / 10, 0, 0.12);
-      const breathe = 1 + Math.sin(phase * 0.35 + group.position.x) * 0.015;
+      if (input.sitting) {
+        legL.rotation.x = 1.35;
+        legR.rotation.x = 1.25;
+        armL.rotation.x = 0.45;
+        armR.rotation.x = 0.3;
+        bob.position.y = -0.48;
+        bob.rotation.x = 0.18;
+      } else {
+        legL.rotation.x = THREE.MathUtils.lerp(swing * 0.8, -0.45, air);
+        legR.rotation.x = THREE.MathUtils.lerp(-swing * 0.8, 0.3, air);
+        armL.rotation.x = THREE.MathUtils.lerp(-swing * 0.6, -0.7, air);
+        armR.rotation.x = THREE.MathUtils.lerp(swing * 0.5, -0.35, air * 0.4);
+        bob.position.y = grounded ? Math.abs(Math.sin(phase)) * 0.06 * clamp(moving / 2.4, 0, 1) : 0;
+        bob.rotation.x = clamp(moving / 9, 0, 0.1);
+      }
+      const breathe = 1 + Math.sin(swayT * 1.4) * 0.02;
       torso.scale.y = breathe;
-      cloak.rotation.x = Math.sin(phase * 0.5) * 0.04 + moving * 0.02;
-      cloak.rotation.z = Math.sin(phase * 0.7) * 0.03;
+      cloak.rotation.x = Math.sin(swayT * 0.9) * 0.07 + (input.sitting ? 0.12 : moving * 0.03);
+      cloak.rotation.z = Math.sin(swayT * 1.15) * 0.1;
+      scarf.forEach((seg, i) => {
+        const amp = (input.sitting ? 0.2 : 0.38) * (1 + i * 0.22);
+        seg.rotation.x = Math.sin(swayT * 1.5 + i * 0.6) * amp;
+        seg.rotation.z = Math.cos(swayT * 1.15 + i * 0.45) * amp * 0.65;
+      });
 
       shadow.position.set(position.x, ground + 0.03, position.z);
       const mat = shadow.material as THREE.MeshBasicMaterial;

@@ -27,6 +27,10 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uLift;
   uniform float uFloor;
   uniform float uGamma;
+  uniform sampler2D tHistory;
+  uniform float uHistory;
+  uniform vec2 uSunUv;
+  uniform float uGod;
 
   float luma(vec3 c) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -75,7 +79,9 @@ const fragmentShader = /* glsl */ `
     float lC = luma(gradeColor(aces(sceneCell)));
     float lX = luma(gradeColor(aces(texture2D(tScene, centerUV + vec2(texel.x, 0.0)).rgb)));
     float lY = luma(gradeColor(aces(texture2D(tScene, centerUV + vec2(0.0, texel.y)).rgb)));
-    float lum = pow(clamp((lC * 2.0 + lX + lY) / 4.0, 0.0, 1.0), uGamma);
+    float lumNow = clamp((lC * 2.0 + lX + lY) / 4.0, 0.0, 1.0);
+    float histL = luma(texture2D(tHistory, centerUV).rgb);
+    float lum = pow(mix(lumNow, histL, uHistory), uGamma);
 
     vec2 guv = fract(gl_FragCoord.xy / uCell);
     float pad = 2.0 / 64.0;
@@ -108,6 +114,20 @@ const fragmentShader = /* glsl */ `
     col += glow * rim * 0.42 * riftAmt;
     col += glow * aura * 0.18 * riftAmt;
     col += vec3(1.0, 0.94, 0.8) * smoothstep(1.6, 0.0, abs(d)) * 0.35 * riftAmt;
+
+    if (uGod > 0.001) {
+      vec2 toSun = uSunUv - uv;
+      float distS = length(toSun);
+      vec2 ray = toSun / 8.0;
+      vec2 sp = uv;
+      float acc = 0.0;
+      for (int i = 0; i < 8; i++) {
+        sp += ray;
+        acc += luma(texture2D(tScene, sp).rgb);
+      }
+      acc = clamp(acc * 0.04, 0.0, 1.2);
+      col += vec3(1.05, 0.72, 0.4) * acc * smoothstep(0.85, 0.0, distS) * uGod * 0.22;
+    }
 
     vec2 q = uv * 2.0 - 1.0;
     q.x *= uResolution.x / uResolution.y;
@@ -143,6 +163,10 @@ export function createPost(atlas: THREE.Texture, glyphCount: number): Post {
     uLift: grade.lift,
     uFloor: grade.floor,
     uGamma: { value: 0.72 },
+    tHistory: { value: null },
+    uHistory: { value: 0 },
+    uSunUv: { value: new THREE.Vector2(0.5, 0.7) },
+    uGod: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms,
