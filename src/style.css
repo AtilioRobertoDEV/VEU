@@ -1,0 +1,220 @@
+:root {
+  --ink: #f6efe2;
+  --muted: rgba(246, 239, 226, 0.72);
+  --line: rgba(246, 239, 226, 0.28);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 30px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app {
+  margin: 0;
+  height: 100%;
+  background: #090806;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Outfit', 'Avenir Next', 'Segoe UI', sans-serif;
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+#view:focus { outline: none; }
+
+#top, #bottom, #lore, #intro {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#top {
+  top: 0;
+  left: 0;
+  padding: 22px 26px 40px;
+  background: linear-gradient(to bottom, rgba(8, 6, 4, 0.38), transparent);
+}
+
+.mark {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  font-size: 28px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-shadow: var(--shadow);
+}
+
+.sub {
+  margin: 2px 0 0;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+  color: var(--muted);
+  text-shadow: var(--shadow);
+}
+
+#bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: flex-end;
+  padding: 36px 22px 16px;
+  background: linear-gradient(to top, rgba(8, 6, 4, 0.5), transparent);
+}
+
+#help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 760px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-shadow: var(--shadow);
+}
+
+#help kbd {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 500;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 5px;
+  margin-right: 4px;
+  font-size: 11px;
+}
+
+#status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+  text-shadow: var(--shadow);
+}
+
+#status span {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: rgba(12, 9, 6, 0.28);
+  backdrop-filter: blur(6px);
+}
+
+#lore {
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 48px));
+  margin: 0;
+  text-align: center;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-shadow: var(--shadow);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+#intro {
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse at center, rgba(10, 7, 5, 0.12), rgba(8, 6, 4, 0.62));
+  transition: opacity 0.9s ease;
+}
+
+#intro.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-card {
+  text-align: center;
+  padding: 24px;
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.intro-card h1 {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(72px, 12vw, 128px);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 0.85;
+  text-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+
+.lede {
+  margin: 18px auto 0;
+  max-width: 360px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.cta {
+  margin: 22px 0 0;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 12px;
+  color: #f0c48a;
+}
+
+@media (max-width: 720px), (max-aspect-ratio: 3/4) {
+  #top { padding: 16px 16px 28px; }
+  .mark { font-size: 22px; }
+  #bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 28px 14px 12px;
+  }
+  #status { justify-content: flex-start; }
+  #help { font-size: 11px; gap: 4px 8px; }
+  #lore { bottom: 128px; font-size: 17px; }
+  .intro-card h1 { letter-spacing: 0.12em; }
+}
+
+@media (max-height: 560px) {
+  .lede { display: none; }
+  #lore { display: none; }
+  .mark { font-size: 20px; }
+}
