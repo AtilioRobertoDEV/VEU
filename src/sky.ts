@@ -83,20 +83,22 @@ const fragmentShader = /* glsl */ `
     col += vec3(0.35, 0.42, 0.62) * fbm(dir.xz * 4.0 + dir.y) * band * moonAmt * 0.22;
 
     if (dir.y > 0.0) {
-      vec2 uv = dir.xz / (dir.y + 0.22);
-      vec2 drift = vec2(uTime * 0.012, uTime * 0.004);
-      float base = fbm(uv * 1.15 + drift);
-      float detail = fbm(uv * 2.4 - drift.yx);
-      vec2 sunUv = normalize(uSunDir.xz + vec2(0.001));
-      float litN = fbm(uv * 1.15 + drift + sunUv * 0.22);
-      float density = smoothstep(0.4, 0.7, base);
-      density *= 0.55 + 0.45 * smoothstep(0.35, 0.8, detail);
-      density *= smoothstep(0.0, 0.22, dir.y);
-      float light = smoothstep(0.42, 0.78, litN);
-      vec3 cloudDark = mix(vec3(0.55, 0.42, 0.38), vec3(0.07, 0.09, 0.16), uNight);
-      vec3 cloudLit = mix(mix(vec3(1.0, 0.78, 0.58), vec3(1.0), smoothstep(0.25, 0.7, uSunDir.y)), vec3(0.55, 0.62, 0.78), uNight);
-      vec3 cloudCol = mix(cloudDark, cloudLit, light);
-      col = mix(col, cloudCol, density * 0.88);
+      vec2 uv = dir.xz / (dir.y * 0.85 + 0.38);
+      vec2 drift = vec2(uTime * 0.0042, uTime * 0.0014);
+      float base = fbm(uv * 0.48 + drift);
+      float detail = fbm(uv * 1.05 + drift * 1.6);
+      float puff = smoothstep(0.36, 0.64, base);
+      puff *= 0.62 + 0.38 * smoothstep(0.38, 0.78, detail);
+      puff *= smoothstep(0.02, 0.3, dir.y);
+      vec2 sunFlat = normalize(uSunDir.xz + vec2(0.001));
+      float litN = fbm(uv * 0.48 + drift + sunFlat * 0.42);
+      float scatter = smoothstep(0.42, 0.82, litN);
+      float silver = smoothstep(0.4, 0.52, base) * (1.0 - smoothstep(0.64, 0.84, base));
+      vec3 belly = mix(vec3(0.78, 0.46, 0.32), vec3(0.08, 0.1, 0.18), uNight);
+      vec3 crown = mix(vec3(1.0, 0.86, 0.7), vec3(0.62, 0.7, 0.86), uNight);
+      vec3 cloudCol = mix(belly, crown, scatter);
+      cloudCol += vec3(1.0, 0.62, 0.28) * silver * (1.0 - uNight) * 0.55;
+      col = mix(col, cloudCol, puff * 0.92);
     }
 
     gl_FragColor = vec4(col, 1.0);

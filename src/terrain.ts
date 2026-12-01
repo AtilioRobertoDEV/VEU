@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { wind } from './atmos';
 import { LAKE, RES, WATER_Y, WORLD, heights } from './height';
 
-const DRY = new THREE.Color('#e4c56a');
-const GRASS = new THREE.Color('#7cba62');
-const DEEP = new THREE.Color('#3e9a5c');
-const ROCK = new THREE.Color('#b5a48c');
-const SHORE = new THREE.Color('#d8c39a');
-const SILT = new THREE.Color('#4d6e66');
-const MOSS = new THREE.Color('#5aaa58');
+const DRY = new THREE.Color('#e8b15a');
+const GRASS = new THREE.Color('#c56a32');
+const DEEP = new THREE.Color('#8a4028');
+const ROCK = new THREE.Color('#b09880');
+const SHORE = new THREE.Color('#d2b48a');
+const SILT = new THREE.Color('#5a5048');
+const MOSS = new THREE.Color('#a84830');
 
 function hash2(ix: number, iz: number): number {
   let n = Math.imul(ix, 196613) ^ Math.imul(iz, 16777619);

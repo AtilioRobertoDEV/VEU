@@ -157,6 +157,12 @@ body {
   pointer-events: none;
 }
 
+body.photo #top,
+body.photo #bottom,
+body.photo #lore {
+  opacity: 0;
+}
+
 .intro-card {
   text-align: center;
   padding: 24px;
