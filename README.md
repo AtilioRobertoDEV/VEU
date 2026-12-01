@@ -1,6 +1,6 @@
 # Véu
 
-Protótipo jogável no navegador. Uma clareira de mata, com morros, lago e um céu que muda de hora, vista através de um véu de letras coloridas. Aperte **E** (ou clique) para abrir uma fenda: dentro do rasgo, a mesma cena aparece em cor cheia.
+Protótipo jogável no navegador. Uma clareira de outono, com morros, lago e um céu lento, vista através de um véu de letras coloridas. Não há objetivo nem derrota: dá para caminhar, deitar e olhar o vento. **E** abre uma fenda; dentro do rasgo, a mesma cena aparece em cor cheia.
 
 Jogue no navegador: [https://atiliorobertodev.github.io/VEU/](https://atiliorobertodev.github.io/VEU/).
 
@@ -28,15 +28,19 @@ A pasta `dist/` é o que se publica. O `base` do Vite é relativo, então funcio
 
 | Tecla | Ação |
 | --- | --- |
-| WASD ou setas | caminhar |
-| mouse (arrastar ou cursor capturado) | olhar |
+| clique | captura o mouse |
+| WASD ou setas | caminhar (em relação à câmera) |
+| mouse | olhar (direita vira à direita; para baixo olha para baixo) |
+| I | inverter o eixo vertical do olhar |
 | roda | afastar ou aproximar a câmera |
-| espaço | pular |
+| espaço | pular (também levanta) |
 | shift | correr |
-| E ou clique | abrir a fenda |
-| segurar E | manter a fenda aberta |
+| F | deitar e contemplar o céu e o vento |
+| E | abrir a fenda (segurar mantém) |
+| H | modo foto (esconde a interface) |
 | T | ligar ou desligar o véu ASCII |
 | C, `[` e `]` | tamanho da célula |
+| M | drone musical, bem baixo |
 | Q | qualidade (rica / simples) |
 | N | pular a hora do dia |
 | P | pausar o ciclo do dia |
@@ -47,8 +51,8 @@ O véu começa ligado, na hora dourada. A qualidade rica usa mais capim e um fra
 ## O que está na cena
 
 - Terreno com morros, praia e um lago com reflexo do céu, espuma e brilho do fogo.
-- Capim instanciado que entorta no vento, juncos na margem, araucárias, copas e palmeiras.
-- Céu com sol, lua, estrelas e nuvens em camadas. O dia inteiro dura cerca de três minutos.
+- Outono: capim âmbar, copas vermelhas e douradas, arbustos, flores secas e folhas caindo. O vento viaja em ondas pelo campo.
+- Céu com sol longo de hora dourada, nuvens grandes e lentas, lua e estrelas. O dia dura cerca de oito minutos.
 - Personagem em terceira pessoa, com lanterna. O contorno e a lanterna atravessam o véu em cor, junto com o sol, o lume e os vaga-lumes.
 - Fenda presa no mundo: o rasgo fica onde você abriu, com borda luminosa, e revela a imagem sem ASCII.
 - Pólen de dia, vaga-lumes à noite, e um vento procedural depois do primeiro clique.

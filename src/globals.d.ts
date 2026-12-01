@@ -28,6 +28,9 @@ interface VeuAPI {
   setCell: (size: number) => void;
   setQuality: (high: boolean) => void;
   holdRift: (on: boolean) => void;
+  nudgeLook: (dx: number, dy: number) => void;
+  setInput: (forward: number, strafe: number) => void;
+  setContemplate: (on: boolean) => void;
   heightAt: (x: number, z: number) => number;
   teleport: (x: number, z: number, lookAt?: { x: number; z: number }) => void;
   setCamera: (yaw: number, pitch: number, dist?: number) => void;

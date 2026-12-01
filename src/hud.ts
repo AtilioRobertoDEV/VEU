@@ -1,6 +1,7 @@
 export type Hud = {
   setStatus: (time: string, veil: string, cell: string, quality: string) => void;
   setLore: (text: string) => void;
+  setPhoto: (on: boolean) => void;
   update: (dt: number) => void;
   dismissIntro: () => void;
   onStart: (fn: () => void) => void;
@@ -41,6 +42,9 @@ export function createHud(): Hud {
     },
     setLore(text: string) {
       target = text;
+    },
+    setPhoto(on: boolean) {
+      document.body.classList.toggle('photo', on);
     },
     update(dt: number) {
       if (target !== shown) fading = true;
