@@ -35,14 +35,14 @@ export function createFoliage(scene: THREE.Scene): Foliage {
     if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 2.4) return false;
     return true;
   });
-  const grass = scatterBlades(bladeGeometry(0.15, 0.38), grassMat, grassPlaces, grassTint, 1, [0.4, 0.72]);
+  const grass = scatterBlades(bladeGeometry(0.22, 0.62), grassMat, grassPlaces, grassTint, 0.7, [0.16, 0.3]);
   scene.add(grass);
 
   const reedPlaces = collectGround(1600, 0.8, (x, z, h) => {
     const d = Math.hypot(x - LAKE.x, z - LAKE.z);
     return d < LAKE.radius + 5.5 && d > LAKE.radius - 7 && h < WATER_Y + 0.85 && h > WATER_Y - 0.2;
   });
-  const reeds = scatterBlades(bladeGeometry(0.045, 0.2), reedMat, reedPlaces, () => new THREE.Color('#8ed4c0'), 0.7, [1.05, 1.7]);
+  const reeds = scatterBlades(bladeGeometry(0.045, 0.2), reedMat, reedPlaces, () => new THREE.Color('#e2b15c'), 0.7, [1.05, 1.7]);
   scene.add(reeds);
 
   const spots = treeSpots();
@@ -73,7 +73,7 @@ export function createFoliage(scene: THREE.Scene): Foliage {
   blossoms.rotation.y = hero.rotation.y;
   scene.add(blossoms);
 
-  scene.add(makeRocks(treeMat), makeLogs(treeMat));
+  scene.add(makeRocks(treeMat), makeLogs(treeMat), makeShrubs(treeMat), makeFlowers());
 
   const grassCap = grass.count;
   const reedCap = reeds.count;
@@ -140,10 +140,11 @@ function bladeMaterial(amp: number): THREE.MeshLambertMaterial {
     shader.uniforms.uTime = wind.uTime;
     shader.uniforms.uGust = wind.uGust;
     shader.uniforms.uAmp = uAmp;
+    shader.uniforms.uWindDir = wind.uWindDir;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec2 vBladeUv;\nuniform float uTime;\nuniform float uGust;\nuniform float uAmp;',
+        '#include <common>\nvarying vec2 vBladeUv;\nuniform float uTime;\nuniform float uGust;\nuniform float uAmp;\nuniform vec2 uWindDir;',
       )
       .replace(
         '#include <begin_vertex>',
@@ -151,9 +152,11 @@ function bladeMaterial(amp: number): THREE.MeshLambertMaterial {
         vBladeUv = uv;
         float blade = clamp(uv.y, 0.0, 1.0);
         vec3 wpos = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
-        float wave = sin(uTime * 1.65 + wpos.x * 0.16 + wpos.z * 0.12);
-        float wave2 = sin(uTime * 0.82 + wpos.z * 0.07);
-        vec3 windVec = vec3((0.12 + wave * 0.18) * uGust, 0.0, wave2 * 0.1 * uGust) * (blade * blade) * uAmp;
+        float along = dot(wpos.xz, uWindDir);
+        float roll = sin(along * 0.085 - uTime * 0.85);
+        float ripple = sin(along * 0.22 - uTime * 1.7);
+        float gust = uGust * (0.45 + 0.55 * roll) * (0.75 + 0.25 * ripple);
+        vec3 windVec = vec3(uWindDir.x, 0.0, uWindDir.y) * gust * (blade * blade) * 0.26 * uAmp;
         transformed += inverse(mat3(instanceMatrix)) * windVec;
         transformed.y -= length(windVec) * 0.1 * blade;`,
       );
@@ -162,7 +165,7 @@ function bladeMaterial(amp: number): THREE.MeshLambertMaterial {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        diffuseColor.rgb *= mix(vec3(0.78, 0.9, 0.62), vec3(1.08, 1.1, 0.9), vBladeUv.y);`,
+        diffuseColor.rgb *= mix(vec3(0.78, 0.45, 0.16), vec3(1.15, 0.88, 0.4), vBladeUv.y);`,
       );
   };
   return mat;
@@ -174,10 +177,11 @@ function swayMaterial(): THREE.MeshLambertMaterial {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = wind.uTime;
     shader.uniforms.uGust = wind.uGust;
+    shader.uniforms.uWindDir = wind.uWindDir;
     shader.vertexShader =
       'attribute float aSway;\n' +
       shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uGust;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uGust;\nuniform vec2 uWindDir;')
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
@@ -185,9 +189,11 @@ function swayMaterial(): THREE.MeshLambertMaterial {
           #ifdef USE_INSTANCING
             wp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
           #endif
-          float s = sin(uTime * 1.2 + wp.x * 0.19 + wp.z * 0.16);
-          transformed.x += s * aSway * 0.16 * uGust;
-          transformed.z += cos(uTime * 0.85 + wp.z * 0.2) * aSway * 0.1 * uGust;`,
+          float along = dot(wp.xz, uWindDir);
+          float roll = sin(along * 0.07 - uTime * 0.8);
+          float s = (0.35 + 0.65 * roll) * uGust;
+          transformed.x += uWindDir.x * s * aSway * 0.28;
+          transformed.z += uWindDir.y * s * aSway * 0.28;`,
         );
   };
   return mat;
@@ -230,9 +236,9 @@ function scatterBlades(
   return mesh;
 }
 
-const deepGrass = new THREE.Color('#3f9a55');
-const lushGrass = new THREE.Color('#8dcc62');
-const dryGrass = new THREE.Color('#e4c56e');
+const deepGrass = new THREE.Color('#c47a3a');
+const lushGrass = new THREE.Color('#e09a40');
+const dryGrass = new THREE.Color('#f2d08a');
 
 function grassTint(h: number): THREE.Color {
   const t = clamp((h - 1.1) / 8.5, 0, 1);
@@ -325,6 +331,69 @@ function makeTrees(geo: THREE.BufferGeometry, mat: THREE.Material, spots: Spot[]
   return mesh;
 }
 
+function makeShrubs(mat: THREE.Material): THREE.InstancedMesh {
+  const geo = new THREE.IcosahedronGeometry(0.55, 0);
+  geo.scale(1.2, 0.7, 1.15);
+  geo.translate(0, 0.35, 0);
+  const colors = ['#b84828', '#d47832', '#e0a04a', '#8d3a2c'];
+  paint(geo, new THREE.Color(colors[0]));
+  tag(geo, 0.65);
+  const mesh = new THREE.InstancedMesh(geo, mat, 80);
+  mesh.frustumCulled = false;
+  const dummy = new THREE.Object3D();
+  let n = 0;
+  let guard = 0;
+  while (n < 80 && guard < 400) {
+    guard++;
+    const x = (Math.random() - 0.5) * 170;
+    const z = (Math.random() - 0.5) * 170;
+    const h = heightAt(x, z);
+    if (h < WATER_Y + 0.6 || slopeAt(x, z) > 0.7) continue;
+    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 6) continue;
+    dummy.position.set(x, h, z);
+    dummy.rotation.y = Math.random() * Math.PI;
+    dummy.scale.setScalar(0.55 + Math.random() * 0.9);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(n, dummy.matrix);
+    n++;
+  }
+  mesh.count = Math.max(n, 1);
+  mesh.instanceMatrix.needsUpdate = true;
+  return mesh;
+}
+
+function makeFlowers(): THREE.InstancedMesh {
+  const geo = new THREE.ConeGeometry(0.07, 0.22, 5);
+  geo.translate(0, 0.11, 0);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const mesh = new THREE.InstancedMesh(geo, mat, 140);
+  mesh.frustumCulled = false;
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  const palette = ['#f2d48a', '#e8a05a', '#f4efe2', '#d4603a'];
+  let n = 0;
+  let guard = 0;
+  while (n < 140 && guard < 500) {
+    guard++;
+    const x = (Math.random() - 0.5) * 160;
+    const z = (Math.random() - 0.5) * 160;
+    const h = heightAt(x, z);
+    if (h < WATER_Y + 0.4 || slopeAt(x, z) > 0.55) continue;
+    dummy.position.set(x, h, z);
+    dummy.rotation.y = Math.random() * Math.PI;
+    dummy.scale.setScalar(0.7 + Math.random() * 0.8);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(n, dummy.matrix);
+    col.set(palette[n % palette.length]);
+    mesh.setColorAt(n, col);
+    n++;
+  }
+  mesh.count = Math.max(n, 1);
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  return mesh;
+}
+
 function makeRocks(mat: THREE.Material): THREE.InstancedMesh {
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const pos = geo.attributes.position;
@@ -406,10 +475,10 @@ function broadleafGeo(): THREE.BufferGeometry {
   trunk.translate(0, 1.2, 0);
   const parts = [part(trunk, '#8d6a48', 0)];
   const crowns: [number, number, number, number, string][] = [
-    [0.15, 2.6, 0.05, 1.28, '#2f8f4e'],
-    [-0.72, 2.4, 0.22, 0.96, '#3c9a58'],
-    [0.58, 2.75, -0.32, 0.86, '#247848'],
-    [0.05, 3.2, 0.12, 0.72, '#58b068'],
+    [0.15, 2.6, 0.05, 1.28, '#c4512c'],
+    [-0.72, 2.4, 0.22, 0.96, '#e08a32'],
+    [0.58, 2.75, -0.32, 0.86, '#a33a28'],
+    [0.05, 3.2, 0.12, 0.72, '#d4a24a'],
   ];
   for (const [x, y, z, r, color] of crowns) {
     const ico = new THREE.IcosahedronGeometry(r, 0);
@@ -445,7 +514,7 @@ function palmGeo(): THREE.BufferGeometry {
     frond.rotateZ(Math.PI / 2.4);
     frond.rotateY((i / 7) * Math.PI * 2);
     frond.translate(0, 3.2, 0.28);
-    parts.push(part(frond, '#3aaa62', 1));
+    parts.push(part(frond, '#d4a04a', 1));
   }
   return merge(parts);
 }

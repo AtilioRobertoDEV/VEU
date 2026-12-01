@@ -7,7 +7,7 @@ import { LAKE, SPIRIT, WATER_Y, heightAt } from './height';
 export type Ambience = {
   head: THREE.Vector3;
   fire: number;
-  update: (dt: number, rift: THREE.Vector3, riftAmt: number) => void;
+  update: (dt: number, rift: THREE.Vector3, riftAmt: number, player: THREE.Vector3) => void;
   setQuality: (high: boolean) => void;
 };
 
@@ -55,7 +55,7 @@ export function createAmbience(scene: THREE.Scene): Ambience {
       pollen.mesh.geometry.setDrawRange(0, high ? pollen.count : Math.floor(pollen.count * 0.45));
       flies.mesh.geometry.setDrawRange(0, high ? flies.count : Math.floor(flies.count * 0.5));
     },
-    update(dt, rift, riftAmt) {
+    update(dt, rift, riftAmt, player) {
       pathT = (pathT + dt * 0.045) % 1;
       const strength = 0.4 + clock.night * 1.45;
       samplePath(pathT, head);
@@ -78,6 +78,7 @@ export function createAmbience(scene: THREE.Scene): Ambience {
 
       pollen.mat.uniforms.uNight.value = clock.night;
       flies.mat.uniforms.uNight.value = clock.night;
+      (flies.mat.uniforms.uFollow.value as THREE.Vector3).copy(player);
       sparks.mat.uniforms.uNight.value = 0;
       updateSparks(sparks, rift, riftAmt);
     },
@@ -237,6 +238,7 @@ function makePoints(count: number, color: string, size: number, mode: number): P
       uNight: { value: 0 },
       uMode: { value: mode },
       uPixel: { value: 900 },
+      uFollow: { value: new THREE.Vector3() },
     },
     vertexShader: /* glsl */ `
       attribute float aSeed;
@@ -245,6 +247,7 @@ function makePoints(count: number, color: string, size: number, mode: number): P
       uniform float uNight;
       uniform float uMode;
       uniform float uPixel;
+      uniform vec3 uFollow;
       varying float vSeed;
       varying float vAlpha;
       void main() {
@@ -260,6 +263,10 @@ function makePoints(count: number, color: string, size: number, mode: number): P
           p.y += sin(uTime * 1.3 + aSeed * 14.0) * 0.18;
           float blink = 0.35 + 0.65 * smoothstep(0.15, 0.9, sin(uTime * 2.4 + aSeed * 30.0) * 0.5 + 0.5);
           vAlpha = blink * smoothstep(0.15, 0.7, uNight);
+          if (aSeed > 0.62) {
+            vec3 orbit = uFollow + vec3(sin(uTime * 0.7 + aSeed * 8.0) * 1.35, 0.75 + sin(aSeed * 4.0), cos(uTime * 0.55 + aSeed * 6.0) * 1.35);
+            p = mix(p, orbit, 0.78);
+          }
         } else {
           vAlpha = 1.0;
         }
