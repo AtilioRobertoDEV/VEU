@@ -44,12 +44,23 @@ export function createAudio() {
   }
 
   let bird = 2;
+  let footAmt = 0;
+  let step = 0.2;
+  function foot(amount: number): void {
+    footAmt = amount;
+  }
   function update(dt: number): void {
     if (!ctx || !windGain || !rustle) return;
     const now = ctx.currentTime;
     const g = 0.02 + state.gust * 0.045;
     windGain.gain.setTargetAtTime(g, now, 0.2);
-    rustle.gain.setTargetAtTime(state.gust > 0.75 ? 0.02 : 0.004, now, 0.3);
+    const walk = Math.min(1, footAmt) * 0.05;
+    rustle.gain.setTargetAtTime((state.gust > 0.75 ? 0.02 : 0.004) + walk, now, 0.08);
+    step -= dt * (1.2 + footAmt * 2.4);
+    if (footAmt > 0.35 && step <= 0) {
+      step = 0.28;
+      chirp(180 + Math.random() * 90, 0.02);
+    }
     bird -= dt;
     if (state.night < 0.4 && bird <= 0) {
       bird = 3 + Math.random() * 5;
@@ -73,5 +84,5 @@ export function createAudio() {
     osc.stop(now + 0.2);
   }
 
-  return { start, update };
+  return { start, update, foot };
 }

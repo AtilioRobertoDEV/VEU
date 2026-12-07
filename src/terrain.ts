@@ -51,6 +51,8 @@ export function createTerrain(scene: THREE.Scene): THREE.Mesh {
     col.copy(grass);
     if (h > 3.4) col.lerp(dry, 0.55);
     if (h < WATER_Y + 0.28) col.lerp(shore, 0.65);
+    const pondD = Math.hypot(x, z);
+    if (pondD > 14.5 && pondD < 20 && h > WATER_Y) col.lerp(new THREE.Color('#6e5a3c'), Math.min(1, (19.5 - pondD) / 4));
     if (h < WATER_Y - 0.15) col.copy(deep);
     const blot = Math.sin(x * 0.07) * Math.cos(z * 0.06);
     if (blot > 0.45 && h > WATER_Y) col.lerp(dry, 0.18);

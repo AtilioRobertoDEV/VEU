@@ -2,8 +2,6 @@
 
 Um outono para caminhar e olhar. Prado, lago e céu em cor cheia, com capim que se deita no vento, nuvens lentas e folhas caindo. Não há objetivo.
 
-Jogue no navegador: [https://atiliorobertodev.github.io/VEU/](https://atiliorobertodev.github.io/VEU/).
-
 ## Como rodar
 
 ```bash

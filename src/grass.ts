@@ -63,8 +63,12 @@ const VERT = /* glsl */ `
   uniform float uGust;
   uniform vec2 uWind;
   uniform vec3 uSunDir;
+  uniform vec3 uPlayer;
+  uniform vec4 uTrail[6];
+  uniform float uReact;
   varying vec3 vColor;
   varying float vH;
+  varying float vPress;
   varying float vTrans;
   varying vec3 vWorld;
   varying vec2 vUv;
@@ -77,9 +81,28 @@ const VERT = /* glsl */ `
     float roll = sin(along * 0.11 - uTime * 0.85);
     float ripple = sin(along * 0.27 - uTime * 1.7 + w.x * 0.05);
     float bend = (0.22 + 0.78 * roll) * (0.7 + 0.3 * ripple) * uGust * h * h;
-    w.x += uWind.x * bend * 0.85;
-    w.z += uWind.y * bend * 0.85;
-    w.y -= bend * 0.08;
+    float press = 0.0;
+    vec2 push = vec2(0.0);
+    vec2 pd = w.xz - uPlayer.xz;
+    float pdlen = length(pd);
+    float pinf = smoothstep(1.25, 0.18, pdlen);
+    press = max(press, pinf);
+    push += pd / max(pdlen, 0.001) * pinf;
+    for (int i = 0; i < 6; i++) {
+      vec2 td = w.xz - uTrail[i].xz;
+      float tl = length(td);
+      float inf = smoothstep(1.05, 0.12, tl) * uTrail[i].w;
+      press = max(press, inf * 0.92);
+      push += td / max(tl, 0.001) * inf * 0.7;
+    }
+    press *= uReact;
+    vPress = press;
+    vec3 root = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float above = w.y - root.y;
+    above = mix(above, above * 0.1, press);
+    w.x += uWind.x * bend * 0.85 * (1.0 - press * 0.85) + push.x * h * h * 0.9;
+    w.z += uWind.y * bend * 0.85 * (1.0 - press * 0.85) + push.y * h * h * 0.9;
+    w.y = root.y + above - bend * 0.08 * (1.0 - press);
     vec4 world = modelMatrix * w;
     vWorld = world.xyz;
     vH = h;
@@ -100,6 +123,7 @@ const FRAG = /* glsl */ `
   uniform float uFogDensity;
   varying vec3 vColor;
   varying float vH;
+  varying float vPress;
   varying float vTrans;
   varying vec3 vWorld;
   varying vec2 vUv;
@@ -112,6 +136,7 @@ const FRAG = /* glsl */ `
     float wrap = clamp(dot(vec3(0.0, 1.0, 0.0), normalize(uSunDir)) * 0.5 + 0.55, 0.28, 1.0);
     col *= uAmbient * 0.5 + uSunColor * wrap * 0.78;
     col += uSunColor * vTrans * 0.22;
+    col *= mix(1.0, 0.62, vPress);
     float dist = length(cameraPosition - vWorld);
     float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
     col = mix(col, uFogColor, clamp(fog, 0.0, 0.78));
@@ -129,6 +154,9 @@ export function createGrass(scene: THREE.Scene, count: number, bladeWidth = 0.42
       uGust: { value: 1 },
       uWind: { value: state.windDir },
       uSunDir: { value: state.sunDir },
+      uPlayer: { value: new THREE.Vector3() },
+      uTrail: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+      uReact: { value: 1 },
       uSunColor: { value: state.sunColor },
       uAmbient: { value: state.ambient },
       uFogColor: { value: state.fogColor },
@@ -184,9 +212,13 @@ export function createGrass(scene: THREE.Scene, count: number, bladeWidth = 0.42
   return mesh;
 }
 
-export function updateGrass(mesh: THREE.InstancedMesh): void {
+export function updateGrass(mesh: THREE.InstancedMesh, player: THREE.Vector3, trail: THREE.Vector4[], react = 1): void {
   const mat = mesh.material as THREE.ShaderMaterial;
   mat.uniforms.uTime.value = state.time;
   mat.uniforms.uGust.value = state.gust;
   mat.uniforms.uFogDensity.value = state.fogDensity;
+  mat.uniforms.uPlayer.value.copy(player);
+  mat.uniforms.uReact.value = react;
+  const slots = mat.uniforms.uTrail.value as THREE.Vector4[];
+  for (let i = 0; i < 6; i++) slots[i].copy(trail[i]);
 }
