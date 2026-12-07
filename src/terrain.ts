@@ -1,91 +1,77 @@
 import * as THREE from 'three';
-import { wind } from './atmos';
-import { LAKE, RES, WATER_Y, WORLD, heights } from './height';
+import { WORLD, WATER_Y, heightAt, state } from './state';
 
-const DRY = new THREE.Color('#e8b15a');
-const GRASS = new THREE.Color('#c56a32');
-const DEEP = new THREE.Color('#8a4028');
-const ROCK = new THREE.Color('#b09880');
-const SHORE = new THREE.Color('#d2b48a');
-const SILT = new THREE.Color('#5a5048');
-const MOSS = new THREE.Color('#a84830');
-
-function hash2(ix: number, iz: number): number {
-  let n = Math.imul(ix, 196613) ^ Math.imul(iz, 16777619);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+function meadowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#7ea844';
+  g.fillRect(0, 0, 512, 512);
+  const palette = ['#93b84e', '#c6a24a', '#5f8a32', '#d4b56a', '#4e7328', '#a8c45a', '#e2c878', '#6f9a3c', '#b8893a'];
+  for (let i = 0; i < 7000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    g.globalAlpha = 0.28 + Math.random() * 0.4;
+    g.fillStyle = palette[i % palette.length];
+    g.fillRect(x, y, 1.5 + Math.random() * 3.5, 7 + Math.random() * 22);
+  }
+  g.globalAlpha = 0.18;
+  for (let i = 0; i < 80; i++) {
+    g.fillStyle = i % 2 ? '#e6d49a' : '#3f6a24';
+    g.beginPath();
+    g.ellipse(Math.random() * 512, Math.random() * 512, 18 + Math.random() * 40, 10 + Math.random() * 16, Math.random(), 0, Math.PI * 2);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(26, 26);
+  tex.anisotropy = 8;
+  return tex;
 }
 
 export function createTerrain(scene: THREE.Scene): THREE.Mesh {
-  const geom = new THREE.PlaneGeometry(WORLD, WORLD, RES - 1, RES - 1);
-  geom.rotateX(-Math.PI / 2);
-  const pos = geom.attributes.position;
+  const seg = 180;
+  const geo = new THREE.PlaneGeometry(WORLD, WORLD, seg, seg);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const col = new THREE.Color();
-
+  const grass = new THREE.Color('#f3f6e4');
+  const dry = new THREE.Color('#f6e7bf');
+  const shore = new THREE.Color('#e7d3ae');
+  const deep = new THREE.Color('#1c4a46');
   for (let i = 0; i < pos.count; i++) {
-    const ix = i % RES;
-    const iz = Math.floor(i / RES);
-    const h = heights[iz * RES + ix];
-    pos.setY(i, h);
-    const hL = heights[iz * RES + Math.max(ix - 1, 0)];
-    const hR = heights[iz * RES + Math.min(ix + 1, RES - 1)];
-    const hD = heights[Math.max(iz - 1, 0) * RES + ix];
-    const hU = heights[Math.min(iz + 1, RES - 1) * RES + ix];
-    const slope = Math.hypot(hR - hL, hU - hD);
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const lakeD = Math.hypot(x - LAKE.x, z - LAKE.z);
-    const high = THREE.MathUtils.smoothstep(h, 1.2, 9.5);
-    const low = THREE.MathUtils.smoothstep(h, 0.4, 3.2);
-    col.copy(DEEP).lerp(GRASS, low).lerp(DRY, high);
-    const blot = hash2(ix, iz);
-    if (blot > 0.72) col.lerp(MOSS, (blot - 0.72) * 1.6);
-    if (slope > 1.15) col.lerp(ROCK, THREE.MathUtils.clamp((slope - 1.15) / 1.4, 0, 1));
-    if (h < WATER_Y + 0.45 && lakeD < LAKE.radius + 12) {
-      const wet = THREE.MathUtils.smoothstep(h, WATER_Y + 0.55, WATER_Y - 0.2);
-      col.lerp(SHORE, wet * 0.85);
-    }
-    if (h < WATER_Y - 0.35) col.lerp(SILT, 0.75);
+    const h = heightAt(x, z);
+    pos.setY(i, h);
+    col.copy(grass);
+    if (h > 3.4) col.lerp(dry, 0.55);
+    if (h < WATER_Y + 0.28) col.lerp(shore, 0.65);
+    if (h < WATER_Y - 0.15) col.copy(deep);
+    const blot = Math.sin(x * 0.07) * Math.cos(z * 0.06);
+    if (blot > 0.45 && h > WATER_Y) col.lerp(dry, 0.18);
     colors[i * 3] = col.r;
     colors[i * 3 + 1] = col.g;
     colors[i * 3 + 2] = col.b;
   }
   pos.needsUpdate = true;
-  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geom.computeVertexNormals();
-
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  mat.customProgramCacheKey = () => 'veu-terrain';
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = wind.uTime;
-    shader.uniforms.uLake = { value: new THREE.Vector2(LAKE.x, LAKE.z) };
-    shader.uniforms.uRadius = { value: LAKE.radius };
-    shader.uniforms.uWater = { value: WATER_Y };
-    shader.uniforms.uFoam = { value: new THREE.Color('#f3ecdc') };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTerrainWorld;')
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        vTerrainWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTerrainWorld;\nuniform float uTime;\nuniform vec2 uLake;\nuniform float uRadius;\nuniform float uWater;\nuniform vec3 uFoam;')
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float distL = length(vTerrainWorld.xz - uLake);
-        float band = smoothstep(0.9, 0.0, abs(vTerrainWorld.y - uWater));
-        band *= smoothstep(uRadius + 7.0, uRadius - 1.0, distL);
-        float rip = sin(distL * 1.55 - uTime * 1.25);
-        float foam = band * smoothstep(0.25, 0.9, rip);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uFoam, foam * 0.7);`,
-      );
-  };
-
-  const mesh = new THREE.Mesh(geom, mat);
-  mesh.receiveShadow = false;
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({ map: meadowTexture(), vertexColors: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
   scene.add(mesh);
+  scene.fog = new THREE.FogExp2(state.fogColor, state.fogDensity);
   return mesh;
+}
+
+export function updateFog(scene: THREE.Scene): void {
+  const fog = scene.fog as THREE.FogExp2;
+  fog.color.copy(state.fogColor);
+  fog.density = state.fogDensity;
 }
