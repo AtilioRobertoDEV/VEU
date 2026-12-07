@@ -20,6 +20,103 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch public binary assets
+        run: |
+          set -euo pipefail
+          mkdir -p public/hdri public/textures \
+            public/models/buildings/Textures \
+            public/models/props/Textures \
+            public/models/vehicles/Textures
+          curl -fsSL -o public/models/soldier.glb \
+            "https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb"
+          BC="https://raw.githubusercontent.com/shorepine/kenney/main/3d/city-commercial"
+          for f in building-a.glb building-c.glb building-f.glb building-j.glb building-n.glb \
+                   building-skyscraper-a.glb building-skyscraper-b.glb building-skyscraper-c.glb \
+                   building-skyscraper-d.glb building-skyscraper-e.glb detail-awning.glb \
+                   low-detail-building-a.glb low-detail-building-c.glb low-detail-building-h.glb \
+                   Textures/colormap.png; do
+            curl -fsSL -o "public/models/buildings/$f" "$BC/$f"
+          done
+          CAR="https://raw.githubusercontent.com/shorepine/kenney/main/3d/car"
+          for f in police.glb race-future.glb sedan.glb taxi.glb Textures/colormap.png; do
+            curl -fsSL -o "public/models/vehicles/$f" "$CAR/$f"
+          done
+          curl -fsSL -o /tmp/roads.zip \
+            "https://opengameart.org/sites/default/files/kenney_city-kit-roads_2.2.zip"
+          mkdir -p /tmp/roads
+          unzip -qo /tmp/roads.zip -d /tmp/roads
+          for f in light-curved-double.glb light-curved.glb road-bridge.glb sign-highway.glb traffic-light.glb "Textures/colormap.png"; do
+            cp "/tmp/roads/Models/GLB format/$f" "public/models/props/$f"
+          done
+          curl -fsSL -o public/hdri/shanghai_bund_1k.hdr \
+            "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/shanghai_bund_1k.hdr"
+          curl -fsSL -o public/textures/asphalt_diff.jpg \
+            "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg"
+          curl -fsSL -o public/textures/asphalt_nor.jpg \
+            "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_nor_gl_1k.jpg"
+          curl -fsSL -o public/textures/asphalt_rough.jpg \
+            "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_rough_1k.jpg"
+          python3 -c '
+          import hashlib, sys
+          from pathlib import Path
+          expected = {
+          "public/hdri/shanghai_bund_1k.hdr": "a7c75691e29fd2935507ccccd68c282599d0bc6d",
+          "public/models/buildings/Textures/colormap.png": "d0e5dfb77a7f2b396c85fa046d83eea4ad97a5f8",
+          "public/models/buildings/building-a.glb": "0b56b4920f87b81168d5cd0ff98f90a04325d5e7",
+          "public/models/buildings/building-c.glb": "dfcc5e77b1066dacc1710a1f72bc022fbe29bfad",
+          "public/models/buildings/building-f.glb": "7f6de0e56b54ed647e8c123d1be810b740d675db",
+          "public/models/buildings/building-j.glb": "e8baaaabd4f1393e778a8db45fef4446484d05bc",
+          "public/models/buildings/building-n.glb": "ca5d39bd4bb7ef1ed00af34dda97e8a9cadee9b9",
+          "public/models/buildings/building-skyscraper-a.glb": "449484194633ce36e17d478f831dba88ac4049c3",
+          "public/models/buildings/building-skyscraper-b.glb": "a317a0f43c78664d0e97438147e4dbfbd01dfb45",
+          "public/models/buildings/building-skyscraper-c.glb": "3e5b91dc23ad2425f07a192e38f20fc4dab6c9eb",
+          "public/models/buildings/building-skyscraper-d.glb": "42db14a476aa47702b0a72a2e2295596cd0d9e4a",
+          "public/models/buildings/building-skyscraper-e.glb": "54de531996ede8198ac2f421bb3f7bdb530b077d",
+          "public/models/buildings/detail-awning.glb": "a64bb0a07412182eb6c4f877a5738b811db728c2",
+          "public/models/buildings/low-detail-building-a.glb": "b1c9e7b6c8d164b23d371fd170fc2abfadaa55ed",
+          "public/models/buildings/low-detail-building-c.glb": "3baf97c7b649168bb2146066a0890bb890e91278",
+          "public/models/buildings/low-detail-building-h.glb": "692af685c08a93f6bc2b44e32d479372b85ff5f9",
+          "public/models/props/Textures/colormap.png": "fdcb48cc929e109688bdcbf292c3f9546c0d9b24",
+          "public/models/props/light-curved-double.glb": "fdf8eb3c6e73284250141a4cca5e47c4c92dc88f",
+          "public/models/props/light-curved.glb": "7ee9e9e3ea39a5340548b1731fe0a749cf03e5d2",
+          "public/models/props/road-bridge.glb": "9c8b4f711f7e4624c070f56110bda12ed059ac1a",
+          "public/models/props/sign-highway.glb": "f26424be210a2a5a2c73e6f10c0d750c5655c783",
+          "public/models/props/traffic-light.glb": "bab5844350ae43cdfa43cad7ce155cc0f9d35ac5",
+          "public/models/soldier.glb": "1788f122d03bec6c3c634e7625e6cdfa960eef49",
+          "public/models/vehicles/Textures/colormap.png": "5c4b1857dafd7abd1ca9836285f1bd589f75ccb0",
+          "public/models/vehicles/police.glb": "412968087c5af5e75f603382ef423b09fd7a56d5",
+          "public/models/vehicles/race-future.glb": "e087c48f568af466f5ce49d2b74ec88cffa0893d",
+          "public/models/vehicles/sedan.glb": "6bc9f1e3f9f30e51307c3454ff00cbbbb0d79d49",
+          "public/models/vehicles/taxi.glb": "509e3ccb8a525a37f5a41eb5ddf6a6adbc1fe216",
+          "public/textures/asphalt_diff.jpg": "d7a1b5e7383e6ce04246b88dc3a9b125dcad636b",
+          "public/textures/asphalt_nor.jpg": "19e3c724a167b9e7101b3a390fffd74398e5021e",
+          "public/textures/asphalt_rough.jpg": "77089146431d1b0266405199b0866044771211c8",
+          }
+          bad = False
+          for path, exp in expected.items():
+              data = Path(path).read_bytes()
+              got = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+              print(("OK" if got == exp else "MISMATCH"), path)
+              if got != exp:
+                  bad = True
+          sys.exit(1 if bad else 0)
+          '
+
+      - name: Commit binary assets to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public
+          if git diff --cached --quiet; then
+            echo "public assets already committed"
+          else
+            git commit -m "update"
+            git push origin HEAD:main
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -31,6 +128,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          touch dist/.nojekyll
 
       - name: Publish gh-pages fallback
         uses: peaceiris/actions-gh-pages@v4
