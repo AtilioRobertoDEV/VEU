@@ -15,6 +15,11 @@ import { createTerrain, updateFog } from './terrain';
 import { createGrove } from './trees';
 import { createWater } from './water';
 
+if ((window as unknown as { __veuBoot?: boolean }).__veuBoot) {
+  throw new Error('veu already running');
+}
+(window as unknown as { __veuBoot?: boolean }).__veuBoot = true;
+
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const hud = document.getElementById('hud')!;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -68,13 +73,15 @@ const keys = new Set<string>();
 let jump = false;
 let started = false;
 let quiet = 0;
-let debugF = 0;
-let debugS = 0;
+const pad = ((window as unknown as { __veuPad?: { f: number; s: number } }).__veuPad ??= { f: 0, s: 0 });
 const camPos = new THREE.Vector3();
 const lookPos = new THREE.Vector3();
 let camReady = false;
 const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y);
 const reflDir = new THREE.Vector3();
+const trail = Array.from({ length: 6 }, () => new THREE.Vector4(28, 0, -16, 0));
+let trailAcc = 0;
+let rustleAcc = 0;
 
 function resize() {
   const pr = high ? Math.min(window.devicePixelRatio || 1, 1.35) : 1;
@@ -89,7 +96,7 @@ resize();
 window.addEventListener('resize', resize);
 
 function look(dx: number, dy: number) {
-  yaw += dx * 0.0022;
+  yaw -= dx * 0.0022;
   const ySign = invertY ? -1 : 1;
   const minP = sit > 0.5 ? -1.05 : -0.78;
   pitch = Math.min(0.95, Math.max(minP, pitch + ySign * dy * 0.0018));
@@ -161,7 +168,8 @@ const api = {
   teleport: (x: number, z: number) => { player.position.set(x, heightAt(x, z), z); },
   setCamera: (ny: number, np: number, dist?: number) => { yaw = ny; pitch = np; if (dist) distance = dist; },
   nudgeLook: look,
-  setInput: (f: number, s: number) => { debugF = f; debugS = s; },
+  setInput: (f: number, s: number) => { pad.f = f; pad.s = s; },
+  setFacing: (a: number) => player.faceToward(a),
   setContemplate: (on: boolean) => { sitTarget = on ? 1 : 0; sit = sitTarget; },
   holdRift: (on: boolean) => { riftHold = on; },
   getState: () => ({
@@ -198,10 +206,10 @@ renderer.setAnimationLoop((now) => {
   sun.target.position.copy(player.position);
   sun.target.updateMatrixWorld();
 
-  const forward = ((keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0)) || debugF;
-  const strafe = ((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0)) || debugS;
+  const forward = ((keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0)) || pad.f;
+  const strafe = ((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0)) || pad.s;
   sit += ((sitTarget > 0.5 ? 1 : 0) - sit) * (1 - Math.exp(-2.2 * dt));
-  player.update(dt, {
+  const moving = player.update(dt, {
     forward,
     strafe,
     jump,
@@ -209,6 +217,19 @@ renderer.setAnimationLoop((now) => {
     sitting: sit > 0.45,
   }, yaw);
   jump = false;
+  for (let i = 0; i < trail.length; i++) trail[i].w = Math.max(0, trail[i].w - dt * 0.42);
+  trailAcc += dt;
+  if (trailAcc > 0.12 && moving > 0.35) {
+    trailAcc = 0;
+    for (let i = trail.length - 1; i > 0; i--) trail[i].copy(trail[i - 1]);
+    trail[0].set(player.position.x, player.position.y, player.position.z, 1);
+  }
+  rustleAcc += dt;
+  if (moving > 0.4 && rustleAcc > 0.12) {
+    rustleAcc = 0;
+    particles.rustle(player.position.x, player.position.y, player.position.z);
+  }
+  audio.foot(sit > 0.45 ? 0 : moving / 3.1);
 
   const head = player.position.y + 1.42;
   const dist = distance * (1 - sit * 0.1);
@@ -234,11 +255,11 @@ renderer.setAnimationLoop((now) => {
   camera.lookAt(lookPos);
 
   sky.update(camera);
-  updateGrass(carpet);
-  updateGrass(grass);
+  updateGrass(carpet, player.position, trail, 0.7);
+  updateGrass(grass, player.position, trail, 1);
   grove.update();
-  particles.update(player.position);
-  water.update();
+  particles.update(player.position, dt);
+  water.update(player.position, moving);
   audio.update(dt);
 
   rift += ((riftHold ? 1 : 0) - rift) * (1 - Math.exp(-3 * dt));

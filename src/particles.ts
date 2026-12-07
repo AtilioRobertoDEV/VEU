@@ -5,8 +5,9 @@ export function createParticles(scene: THREE.Scene): {
   leaves: THREE.InstancedMesh;
   motes: THREE.Points;
   flies: THREE.Points;
-  update: (player: THREE.Vector3) => void;
+  update: (player: THREE.Vector3, dt?: number) => void;
   setCount: (high: boolean) => void;
+  rustle: (x: number, y: number, z: number) => void;
 } {
   const leafGeo = new THREE.PlaneGeometry(0.28, 0.16);
   const seeds = new Float32Array(900);
@@ -139,6 +140,56 @@ export function createParticles(scene: THREE.Scene): {
   }));
   scene.add(flies);
 
+  const rustCount = 48;
+  const rustGeo = new THREE.PlaneGeometry(0.12, 0.07);
+  const rustLife = new Float32Array(rustCount);
+  rustGeo.setAttribute('aLife', new THREE.InstancedBufferAttribute(rustLife, 1));
+  const rustMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute float aLife;
+      varying float vLife;
+      varying float vSeed;
+      void main() {
+        vLife = aLife;
+        vec3 base = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vSeed = base.x;
+        float ang = aLife * 4.0;
+        vec2 local = vec2(position.x * cos(ang) - position.y * sin(ang), position.x * sin(ang) + position.y * cos(ang));
+        vec4 mv = viewMatrix * vec4(base, 1.0);
+        mv.xy += local;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      varying float vLife;
+      varying float vSeed;
+      void main() {
+        if (vLife < 0.04) discard;
+        vec3 col = mix(vec3(0.55, 0.72, 0.28), vec3(0.85, 0.55, 0.16), fract(vSeed * 3.1));
+        gl_FragColor = vec4(col, vLife);
+      }
+    `,
+  });
+  const rust = new THREE.InstancedMesh(rustGeo, rustMat, rustCount);
+  rust.frustumCulled = false;
+  rust.count = rustCount;
+  const rustDummy = new THREE.Object3D();
+  const rustPos = Array.from({ length: rustCount }, () => new THREE.Vector3(0, -10, 0));
+  const rustVel = Array.from({ length: rustCount }, () => new THREE.Vector3());
+  for (let i = 0; i < rustCount; i++) {
+    rustDummy.position.copy(rustPos[i]);
+    rustDummy.updateMatrix();
+    rust.setMatrixAt(i, rustDummy.matrix);
+  }
+  rust.instanceMatrix.needsUpdate = true;
+  scene.add(rust);
+  let rustCursor = 0;
+
   return {
     leaves,
     motes,
@@ -146,7 +197,16 @@ export function createParticles(scene: THREE.Scene): {
     setCount(high: boolean) {
       leaves.count = high ? 900 : 320;
     },
-    update(player) {
+    rustle(x: number, y: number, z: number) {
+      for (let n = 0; n < 3; n++) {
+        const i = rustCursor % rustCount;
+        rustCursor++;
+        rustPos[i].set(x + (Math.random() - 0.5) * 0.4, y + 0.15, z + (Math.random() - 0.5) * 0.4);
+        rustVel[i].set((Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.6);
+        rustLife[i] = 1;
+      }
+    },
+    update(player: THREE.Vector3, dt = 0.016) {
       (mat.uniforms.uTime as { value: number }).value = state.time;
       (mat.uniforms.uGust as { value: number }).value = state.gust;
       motes.position.y = Math.sin(state.time * 0.2) * 0.05;
@@ -161,6 +221,17 @@ export function createParticles(scene: THREE.Scene): {
         );
       }
       arr.needsUpdate = true;
+      for (let i = 0; i < rustCount; i++) {
+        if (rustLife[i] <= 0) continue;
+        rustLife[i] = Math.max(0, rustLife[i] - dt * 0.85);
+        rustVel[i].y -= dt * 1.1;
+        rustPos[i].addScaledVector(rustVel[i], dt);
+        rustDummy.position.copy(rustPos[i]);
+        rustDummy.updateMatrix();
+        rust.setMatrixAt(i, rustDummy.matrix);
+      }
+      rust.instanceMatrix.needsUpdate = true;
+      (rustGeo.getAttribute('aLife') as THREE.InstancedBufferAttribute).needsUpdate = true;
     },
   };
 }
