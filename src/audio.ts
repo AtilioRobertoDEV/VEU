@@ -1,9 +1,7 @@
-import { state } from './state';
-
 export function createAudio() {
   let ctx: AudioContext | null = null;
-  let windGain: GainNode | null = null;
-  let rustle: GainNode | null = null;
+  let rain: GainNode | null = null;
+  let city: GainNode | null = null;
   let started = false;
 
   function start(): void {
@@ -15,8 +13,11 @@ export function createAudio() {
     if (!AC) return;
     ctx = new AC();
     started = true;
-    windGain = bed(ctx, 'lowpass', 640, 0.045);
-    rustle = bed(ctx, 'bandpass', 1400, 0);
+    rain = bed(ctx, 'highpass', 900, 0.045);
+    city = bed(ctx, 'lowpass', 280, 0.03);
+    drone(ctx, 55, 0.012);
+    drone(ctx, 82.4, 0.008);
+    drone(ctx, 110, 0.004);
   }
 
   function bed(context: AudioContext, type: BiquadFilterType, freq: number, vol: number): GainNode {
@@ -25,8 +26,8 @@ export function createAudio() {
     let b = 0;
     for (let i = 0; i < data.length; i++) {
       const w = Math.random() * 2 - 1;
-      b = b * 0.97 + w * 0.03;
-      data[i] = b * 3;
+      b = b * 0.96 + w * 0.04;
+      data[i] = b * 2.4;
     }
     const src = context.createBufferSource();
     src.buffer = buffer;
@@ -43,46 +44,54 @@ export function createAudio() {
     return gain;
   }
 
-  let bird = 2;
-  let footAmt = 0;
-  let step = 0.2;
-  function foot(amount: number): void {
-    footAmt = amount;
+  function drone(context: AudioContext, freq: number, vol: number): void {
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    const filter = context.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.value = freq;
+    filter.type = 'lowpass';
+    filter.frequency.value = 240;
+    gain.gain.value = vol;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(context.destination);
+    osc.start();
   }
-  function update(dt: number): void {
-    if (!ctx || !windGain || !rustle) return;
+
+  let whoosh = 1.4;
+  function update(dt: number, moving: number): void {
+    if (!ctx || !rain || !city) return;
     const now = ctx.currentTime;
-    const g = 0.02 + state.gust * 0.045;
-    windGain.gain.setTargetAtTime(g, now, 0.2);
-    const walk = Math.min(1, footAmt) * 0.05;
-    rustle.gain.setTargetAtTime((state.gust > 0.75 ? 0.02 : 0.004) + walk, now, 0.08);
-    step -= dt * (1.2 + footAmt * 2.4);
-    if (footAmt > 0.35 && step <= 0) {
-      step = 0.28;
-      chirp(180 + Math.random() * 90, 0.02);
-    }
-    bird -= dt;
-    if (state.night < 0.4 && bird <= 0) {
-      bird = 3 + Math.random() * 5;
-      chirp(1200 + Math.random() * 900, 0.012);
+    rain.gain.setTargetAtTime(0.03 + moving * 0.01, now, 0.2);
+    city.gain.setTargetAtTime(0.02 + Math.sin(now * 0.07) * 0.006, now, 0.4);
+    whoosh -= dt;
+    if (whoosh <= 0) {
+      whoosh = 2.5 + Math.random() * 4;
+      sweep(180 + Math.random() * 400);
     }
   }
 
-  function chirp(freq: number, vol: number): void {
+  function sweep(freq: number): void {
     if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.frequency.value = freq;
-    osc.type = 'sine';
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+    const filter = ctx.createBiquadFilter();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 1.4);
+    filter.type = 'bandpass';
+    filter.frequency.value = 500;
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.02, now + 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.2);
+    osc.stop(now + 1.6);
   }
 
-  return { start, update, foot };
+  return { start, update };
 }
